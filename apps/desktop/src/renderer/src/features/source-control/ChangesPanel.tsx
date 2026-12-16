@@ -762,7 +762,10 @@ export function ChangesPanel({
   // claiming "no changes ahead". We have no branch-compare section, so the
   // same gate is `ahead === 0`: a clean branch that is ahead shows just the
   // sync row's ↑N, never a contradictory empty state.
+  // Why gated on ready: a loading or failed status read has no entries
+  // either, and that empty list is not a clean tree (#697).
   const showEmpty =
+    load.phase === "ready" &&
     !hasUncommitted &&
     (branch.ahead ?? 0) === 0 &&
     !filterState.normalizedFilter &&
