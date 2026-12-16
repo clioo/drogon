@@ -207,4 +207,31 @@ describe("clean-state copy (#176 residual)", () => {
       "This workspace is clean and this branch has no changes ahead of base",
     );
   });
+
+  test("a failed status read shows the alert, never the clean tree (#697)", async () => {
+    renderPanel({
+      ...stubBridge([]),
+      gitStatus: async () => ({
+        ok: false,
+        error: { code: "io_error", message: "not a git repository", retryable: false },
+      }),
+    } as unknown as GitBridge);
+    await screen.findByRole("alert");
+    expect(screen.queryByText("No changes on this branch")).toBeNull();
+    expect(screen.queryByText(/This workspace is clean/)).toBeNull();
+  });
+
+  test("the clean tree waits for the status read to land (#697)", async () => {
+    let land: (value: unknown) => void = () => {};
+    const pending = new Promise((resolve) => {
+      land = resolve;
+    });
+    const ready = stubBridge([]);
+    renderPanel({ ...ready, gitStatus: () => pending } as unknown as GitBridge);
+    expect(screen.queryByText("No changes on this branch")).toBeNull();
+    expect(screen.queryByText(/This workspace is clean/)).toBeNull();
+
+    land(await ready.gitStatus(SCOPE));
+    expect(await screen.findByText("No changes on this branch")).toBeTruthy();
+  });
 });
